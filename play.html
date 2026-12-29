@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<meta charset="utf-8">
+<title>Elepang HDMI games</title>
+<style>body { background: #111; color: #ddd; font: 14px sans-serif; text-align: center; } canvas { width: 448px; height: 576px; image-rendering: pixelated; background: #000; }</style>
+<p><select id="game"></select> 5: 동전 / coin, 1: 시작 / start, ← ↑ ↓ →, Space: 발사 / fire</p>
+<canvas id="screen" width="224" height="288"></canvas>
+<script type="module">
+import { ARCADE_BOARDS } from './src/boards.js';
+const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Space: 'fire', Digit5: 'coin', Digit1: 'start1' };
+const select = document.getElementById('game'), out = document.getElementById('screen').getContext('2d');
+for (const [name, board] of Object.entries(ARCADE_BOARDS)) select.add(new Option(board.game, name));
+const image = out.createImageData(224, 288), pixels = new Uint32Array(image.data.buffer), pressed = {};
+let board, last = performance.now(), owed = 0;
+const load = () => { const chosen = ARCADE_BOARDS[select.value]; board = chosen.create(chosen.roms()); board.reset(); select.blur(); };
+select.addEventListener('change', load);
+load();
+addEventListener('keydown', event => { if (KEYS[event.code]) { pressed[KEYS[event.code]] = true; event.preventDefault(); } });
+addEventListener('keyup', event => { if (KEYS[event.code]) pressed[KEYS[event.code]] = false; });
+requestAnimationFrame(function tick(now) {
+  requestAnimationFrame(tick);
+  owed = Math.min(owed + (now - last) * board.frameRate / 1000, 4);
+  last = now;
+  for (; owed >= 1; owed--) board.frame({ ...pressed });
+  board.render(pixels);
+  out.putImageData(image, 0, 0);
+});
+</script>
